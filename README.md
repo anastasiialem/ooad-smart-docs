@@ -12,47 +12,59 @@ touching the classes that do the reading.
 | 4 | `DocumentFactory` in `smart_docs/factory.py` | **Factory** (with a registry) |
 
 Every function you need to write raises `NotImplementedError`, and the tests in `tests/` say exactly
-what is expected. **The lab is done when `pytest` is green locally and in GitHub Actions.**
+what is expected. The questions marked **Think about** are for exam preparation: nothing to submit, but expect
+them at the middle exam.
+
+**The lab is done when `pytest` is green locally and in GitHub Actions.**
 
 ## Getting started
 
 1. Click **Use this template → Create a new repository** (public, your own account).
-2. Run the tests. Tesseract is already installed in the Docker image:
+2. Run the tests. All of them fail at first: that is your to-do list.
 
-```bash
-docker compose run --rm test                     # all tests, Tesseract included
-docker compose run --rm app samples/hello.png    # OCR a file; run it twice to see the cache
-```
+| Command | What it does | Needs |
+|---|---|---|
+| `make test` | create `.venv`, install the dependencies, run the tests locally | Python 3.11+ (and Tesseract, see below) |
+| `make run` | run the demo locally | Python 3.11+ |
+| `make docker-test` | run the tests in a container, Tesseract included | Docker only |
+| `make docker-run` | run the demo in a container | Docker only |
+| `make clean` | remove `.venv`, caches and containers | |
 
-Without Docker: `python -m venv .venv`, activate it, `pip install -r requirements-dev.txt`,
-install Tesseract (`brew install tesseract tesseract-lang` on macOS,
-`sudo apt install tesseract-ocr tesseract-ocr-ukr` on Ubuntu, the UB Mannheim installer on Windows)
-and run `pytest`. Without Tesseract the OCR test is skipped, the others still run.
+`make help` lists everything. On Windows without `make`, run the commands from the `Makefile`
+by hand (`python -m venv .venv`, `.venv\Scripts\pip install -r requirements-dev.txt`, `pytest`).
+
+Tesseract for local runs: `brew install tesseract tesseract-lang` (macOS),
+`sudo apt install tesseract-ocr tesseract-ocr-ukr` (Ubuntu), the UB Mannheim installer (Windows).
+Without it the OCR test is skipped and the others still run; in Docker and CI it is always there.
 
 ## Part 1. Function decorators
 
 1. Read how `@` works: `@timed def f(): ...` is the same as `f = timed(f)`.
 2. `@timed` returns the result of the function and stores the duration of the last call in
-   `wrapper.last_duration`. Use `functools.wraps`: why do the tests check `__name__` and `__doc__`?
+   `wrapper.last_duration`. Use `functools.wraps`. **Think about:** why do the tests check `__name__` and `__doc__`?
 3. `@retry(times=3, exceptions=(ConnectionError,), delay=0)` calls the function again while it raises
-   one of `exceptions`, then re-raises the last one. Other exceptions are not retried. Why is
-   `retry` a function that *returns* a decorator?
-4. Ask a language model to write `@retry` for you and compare it with yours. What did it get wrong
+   one of `exceptions`, then re-raises the last one. Other exceptions are not retried. **Think about:**
+   why is `retry` a function that *returns* a decorator?
+4. **Think about:** ask a language model to write `@retry` for you and compare it with yours. What did it get wrong
    or overcomplicate?
-5. **Authentication vs authorisation:** what is the difference, and why are both usually written
+5. **Think about** (authentication vs authorisation): what is the difference, and why are both usually written
    as decorators in web frameworks (`@login_required`, `@permission_required`)?
 
 ## Part 2. Adapter: Tesseract behind our interface
+
+![Adapter and Factory](docs/adapter-factory.png)
 
 The rest of the code only knows `OcrEngine.extract_text(path) -> str`. `pytesseract` has a different
 interface: it wants a Pillow `Image` and a language string,
 `pytesseract.image_to_string(image, lang="eng+ukr")`. Write `TesseractAdapter.extract_text` that
 opens the file with Pillow, calls Tesseract and returns the stripped text.
 
-Questions: what would have to change if we replaced Tesseract with Google Cloud Vision or Amazon
+**Think about** (exam preparation, nothing to submit): what would have to change if we replaced Tesseract with Google Cloud Vision or Amazon
 Textract? Why do the unit tests use a `FakeOcr` instead of Tesseract?
 
 ## Part 3. Decorator: timing and an SQLite cache
+
+![Decorator](docs/decorator.png)
 
 ```python
 doc = CachedDocument(TimedDocument(ImageDocument("scan.png", TesseractAdapter())), SqliteCache("cache.sqlite3"))
@@ -67,7 +79,7 @@ doc.parse()   # fast: the text comes from SQLite, doc.hit is True
   which one happened. The `key` of a file contains its modification time, so an edited file is
   read again.
 
-Questions: compare Part 1 and Part 3. Both are called "decorator": what is the same, and what is
+**Think about** (exam preparation, nothing to submit): compare Part 1 and Part 3. Both are called "decorator": what is the same, and what is
 different? Why does the order matter in `CachedDocument(TimedDocument(...))` vs
 `TimedDocument(CachedDocument(...))`?
 
@@ -76,7 +88,7 @@ different? Why does the order matter in `CachedDocument(TimedDocument(...))` vs
 `DocumentFactory(ocr).create(path)` returns a `TextDocument` for `.txt`/`.md` and an `ImageDocument`
 for `.png`, `.jpg`, `.jpeg`, `.tif`, `.tiff` (case does not matter), and raises `ValueError` for
 anything else. New formats are added with `register(".csv", CsvDocument)`, **not** by editing an
-`if/elif` chain. Which SOLID principle does the registry follow?
+`if/elif` chain. **Think about:** which SOLID principle does the registry follow?
 
 ## What to submit
 
@@ -84,5 +96,4 @@ The link to your repository goes into Moodle together with the Java project (`oo
 The last commit before the deadline is graded:
 
 * all the tests pass in **GitHub Actions** (green check), including the Tesseract test;
-* you did not change the given tests (you may add your own);
-* `ANSWERS.md` with short answers to the questions above.
+* you did not change the given tests (you may add your own).
